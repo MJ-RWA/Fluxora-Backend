@@ -41,6 +41,7 @@ import { runStellarContractReachabilityCheck } from './config/stellarContractsRe
 import { setRuntimeRateLimitConfig } from './config/rateLimits.js';
 import { prepareReloadFlags } from './config/featureFlags.js';
 import { logger } from './lib/logger.js';
+import { webhookDispatcher } from './webhooks/service.js';
 import { logActiveLogLevel, setLogLevel } from './config/logger.js';
 import { probeStartupDependencies, createBoundedHealthCheckManager } from './config/health.js';
 import { startTracing } from './tracing/index.js';
@@ -219,6 +220,13 @@ if (getRuntimeEnv().NODE_ENV !== 'test') {
         port: cfg.port,
         env: cfg.nodeEnv,
       });
+
+      // Start outbound webhook delivery only after the Postgres startup probe has
+      // succeeded and the HTTP server is listening. The dispatcher logs a clear
+      // disabled warning when WEBHOOK_URL or WEBHOOK_SECRET is not configured.
+      // Every instance may run a dispatcher; FOR UPDATE SKIP LOCKED prevents
+      // concurrent instances from claiming the same outbox rows.
+      webhookDispatcher.start();
 
       // Indexer startup runs asynchronously after server is listening.
       // Mark each stage ready as it completes, then mark the service fully ready.
