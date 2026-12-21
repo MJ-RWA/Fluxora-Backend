@@ -51,7 +51,11 @@ Required configuration:
 - `WEBHOOK_CIRCUIT_BREAKER_RESET_MS`: how long the circuit stays open before a single half-open probe. Defaults to `300000` (5 minutes).
 - `WEBHOOK_DNS_TIMEOUT_MS`: DNS lookup resolution timeout in milliseconds (fail-closed). Defaults to `2000` (2 seconds).
 
-The service startup path starts the dispatcher after migrations are checked. Shutdown registers the dispatcher as a drainable service, so SIGTERM/SIGINT stops future polls and waits for the in-flight batch before closing database connections.
+The process entry point starts the dispatcher in the HTTP server's `listen` callback, after the Postgres startup probe has succeeded and the server is accepting connections. Each application instance starts its own dispatcher; the outbox query uses `FOR UPDATE SKIP LOCKED`, so instances do not claim the same rows concurrently.
+
+The dispatcher is enabled automatically when both `WEBHOOK_URL` and `WEBHOOK_SECRET` are set. To disable outbound delivery, leave either variable unset; startup logs `Webhook outbox dispatcher disabled; WEBHOOK_URL and WEBHOOK_SECRET are required`. No separate enable flag is needed. Configure both values to enable delivery.
+
+Shutdown registers the dispatcher as a drainable service. SIGTERM/SIGINT stops future polls and waits for the in-flight batch before the database pool is closed.
 
 ## Delivery guarantees
 
