@@ -81,14 +81,20 @@ describe('WebhookDispatcher', () => {
     );
   });
 
-  it('starts polling and clears the interval when stopped', async () => {
+  it('polls immediately and on the configured interval until stopped', async () => {
     const { dispatcher } = createDispatcher();
     const pollSpy = vi.spyOn(dispatcher, 'pollOnce').mockResolvedValue(undefined);
 
     dispatcher.start();
-    await dispatcher.stop();
-
     expect(pollSpy).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pollSpy).toHaveBeenCalledTimes(2);
+
+    await dispatcher.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(pollSpy).toHaveBeenCalledTimes(2);
     expect((dispatcher as any).stopped).toBe(true);
   });
 
